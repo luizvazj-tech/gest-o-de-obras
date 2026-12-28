@@ -39,7 +39,7 @@ const S={obras:[],ref:today(),sel:null};
 const SUBS=['semanas','diario','medicoes','pedidos','cotacoes','lanc','empreitas','medemp'];
 const blank=()=>({nome:'',municipio:'',construtora:'',rt:'',produto:'Apoio à Produção',bdi:0,valorTotal:0,financiamento:0,retencao:5,inicio:'',fim:'',unidades:0,vendidas:0,concluida:false,habitese:false,tolAmarelo:0.95,tolVermelho:0.85,
  baseline:{},custoMensal:{},grupos:[],insumos:[],vencimentos:[],pendencias:[],tarifas:[],auditoria:[],
- contrat:{contratada:false,linhaBase:'',previsto:'',data:'',obs:''},pnvDefasagem:null,realizadoTexto:'',proximosTexto:'',cronoGrupos:{},reg:{},trimestrais:[]});
+ contrat:{contratada:false,linhaBase:'',previsto:'',data:'',obs:''},pnvDefasagem:null,realizadoTexto:'',proximosTexto:'',cronoGrupos:{},reg:{},cprb:{},trimestrais:[]});
 async function loadObra(id,meta){const o={...blank(),...meta,id};const it=await Store.get(`obras/${id}/dados/itens`);o.itens=it?it.itens:[];
  for(const c of SUBS)o[c]=await Store.list(`obras/${id}/${c}`);return o}
 async function loadAll(){const metas=await Store.list('obras');const out=[];for(let i=0;i<metas.length;i+=4)out.push(...await Promise.all(metas.slice(i,i+4).map(m=>loadObra(m.id,m))));

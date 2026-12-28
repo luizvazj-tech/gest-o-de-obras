@@ -18,7 +18,7 @@ def gerar(src):
     ui,n=re.subn(r"function lsGet\(k\)\{[^\n]*\nfunction lsSet\(k,v\)\{[^\n]*\n","function lsGet(k){ storeOK=HOST.ok(); return HOST.get(k); }\nfunction lsSet(k,v){ HOST.set(k,v); }\n",ui); assert n==1
     ui,n=re.subn(r"function download\(name,txt,type\)\{[^\n]*\n","function download(name,txt,type){ HOST.baixar(name,txt); }\n",ui); assert n==1
     ui,n=re.subn(r"function printPane\(id\)\{[^\n]*\n","function printPane(id){ HOST.imprimir(id,D.getElementById(id)); }\n",ui); assert n==1
-    api=("HOST.api={nova:function(pre){ S=newSim('predial'); S.obraId=pre.obraId; S.nome=pre.nome; S.cno=pre.cno||''; Object.assign(S.resp,pre.resp||{}); Object.assign(S.end,pre.end||{}); Object.assign(S.datas,pre.datas||{}); if(pre.principal) Object.assign(S.principais[0],pre.principal); goTab('sim'); },"
+    api=("HOST.api={nova:function(pre){ S=newSim('predial'); S.obraId=pre.obraId; S.nome=pre.nome; S.cno=pre.cno||''; Object.assign(S.resp,pre.resp||{}); Object.assign(S.end,pre.end||{}); Object.assign(S.datas,pre.datas||{}); Object.assign(S.opts,pre.opts||{}); if(pre.principal) Object.assign(S.principais[0],pre.principal); goTab('sim'); },"
          "abrir:function(id){ openSim(id); }, recarrega:function(){ try{ tables.custom=JSON.parse(lsGet(VAUC_KEY)||'{}')||{}; }catch(e){ tables.custom={}; } applyBrand(); goTab(curTab); }, calcular:function(s){ return E.calcular(s,tables); }};\n")
     ui=ui.replace('#0b3d91','#181818')
     ui,n=re.subn(r"(BR_DEF\s*=\s*\{[^}]*?\bnome\s*:\s*)(''|\"\")",r"\1'Mallora'",ui); assert n==1,'marca SERO'
