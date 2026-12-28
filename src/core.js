@@ -1,7 +1,7 @@
 /* ===== núcleo: utilidades, armazenamento e cálculos (sem DOM) ===== */
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const num=v=>{if(typeof v==='number')return isFinite(v)?v:0;let s=String(v??'').trim().replace(/[R$\s%]/g,'');if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const n=parseFloat(s);return isFinite(n)?n:0};
+const num=v=>{if(typeof v==='number')return isFinite(v)?v:0;let s=String(v??'').trim().replace(/[R$\s%]/g,'');if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(/^-?\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');const n=parseFloat(s);return isFinite(n)?n:0};
 const money=v=>v==null?'—':v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const moneyK=v=>v==null?'—':Math.abs(v)>=1e6?'R$ '+(v/1e6).toLocaleString('pt-BR',{maximumFractionDigits:2})+' mi':Math.abs(v)>=1e3?'R$ '+(v/1e3).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil':money(v);
 const pct=(v,d=2)=>v==null?'—':v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d})+'%';
@@ -36,7 +36,7 @@ const Store={db:null,idb:null,mem:{},queue:Promise.resolve(),readonly:false,mode
 
 /* estado em memória */
 const S={obras:[],ref:today(),sel:null};
-const SUBS=['semanas','diario','medicoes','pedidos','cotacoes','lanc'];
+const SUBS=['semanas','diario','medicoes','pedidos','cotacoes','lanc','empreitas','medemp'];
 const blank=()=>({nome:'',municipio:'',construtora:'',rt:'',produto:'Apoio à Produção',bdi:0,valorTotal:0,financiamento:0,retencao:5,inicio:'',fim:'',unidades:0,vendidas:0,concluida:false,habitese:false,tolAmarelo:0.95,tolVermelho:0.85,
  baseline:{},custoMensal:{},grupos:[],insumos:[],vencimentos:[],pendencias:[],tarifas:[],auditoria:[],
  contrat:{contratada:false,linhaBase:'',previsto:'',data:'',obs:''},pnvDefasagem:null,realizadoTexto:'',proximosTexto:'',cronoGrupos:{},reg:{},trimestrais:[]});
@@ -63,8 +63,8 @@ function previsto(o,ref){const k=Object.keys(o.baseline||{}).sort();if(!k.length
  if(ref<=pts[0][0])return 0;for(let i=1;i<pts.length;i++){if(ref<=pts[i][0]){const[a,x]=pts[i-1],[b,y]=pts[i];return x+(y-x)*days(a,ref)/Math.max(1,days(a,b))}}return pts.at(-1)[1]}
 function pedidoValor(p){return (p.qtd||0)*(p.unit||0)}
 function custoReal(o,ref){const imp=Object.entries(o.custoMensal||{}).filter(([m])=>m<=ref.slice(0,7)).reduce((s,[,v])=>s+v,0);
- return imp+o.pedidos.filter(p=>p.status==='Recebido'&&p.recebido&&p.recebido<=ref).reduce((s,p)=>s+pedidoValor(p),0)}
-const comprometido=(o,ref)=>o.pedidos.filter(p=>['Pedido emitido'].includes(p.status)&&(!p.data||p.data<=ref)).reduce((s,p)=>s+pedidoValor(p),0);
+ return imp+o.pedidos.filter(p=>p.status==='Recebido'&&p.recebido&&p.recebido<=ref).reduce((s,p)=>s+pedidoValor(p),0)+custoEmp(o,ref).reduce((s,x)=>s+x.valor,0)}
+const comprometido=(o,ref)=>o.pedidos.filter(p=>['Pedido emitido'].includes(p.status)&&(!p.data||p.data<=ref)).reduce((s,p)=>s+pedidoValor(p),0)+saldoEmp(o,ref).reduce((s,x)=>s+x.valor,0);
 function monthsDiff(a,b){return (pd(b)-pd(a))/864e5/30.4375}
 function farolContrat(o,ref){const c=o.contrat||{};if(!c.linhaBase)return null;const alvo=c.contratada&&c.data?c.data:(c.previsto&&c.previsto>ref?c.previsto:ref);const m=monthsDiff(c.linhaBase,alvo);return{cor:m<=0?'v':m<=3?'a':'r',meses:m}}
 function farolObra(o,ref){const f=fisico(o,ref),p=previsto(o,ref);if(f==null||p==null||p<=0)return null;const i=f/p;return{cor:i>=o.tolAmarelo?'v':i>=o.tolVermelho?'a':'r',idp:i}}

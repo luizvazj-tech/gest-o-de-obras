@@ -10,11 +10,11 @@ const mesesCrono=o=>{const k=[...new Set(Object.values(o.cronoGrupos||{}).flatMa
 /* acumulado do grupo no mês: último marco informado até o mês */
 const acumG=(o,g,m)=>{const c=(o.cronoGrupos||{})[g]||{};const k=Object.keys(c).filter(x=>x<=m).sort().at(-1);return k?c[k]:0};
 function desempenho(o,ref){return o.grupos.map(g=>{const it=o.itens.filter(i=>i.g===g.n),v=it.reduce((s,i)=>s+i.v,0),f=fisico(o,ref,g.n),p=prevGrupo(o,g.n,ref);
- const ac=it.reduce((s,i)=>s+(i.r||0),0)+o.pedidos.filter(x=>x.grupo===g.n&&x.status==='Recebido'&&x.recebido<=ref).reduce((s,x)=>s+pedidoValor(x),0);
+ const ac=it.reduce((s,i)=>s+(i.r||0),0)+o.pedidos.filter(x=>x.grupo===g.n&&x.status==='Recebido'&&x.recebido<=ref).reduce((s,x)=>s+pedidoValor(x),0)+custoEmp(o,ref).filter(x=>x.grupo===g.n).reduce((s,x)=>s+x.valor,0);
  const va=f==null?null:v*f/100,idc=va>0&&ac>0?va/ac:null;return{g,v,f,p,ac,va,idc,idp:f!=null&&p>0?f/p:null,ept:idc?ac+(v-va)/idc:null}})}
 const efetivoLanc=l=>l.pago||l.venc;
-function fluxo(o){const M={};const m=k=>M[k]||(M[k]={rp:0,rr:0,dp:0,dr:0});
- o.lanc.forEach(l=>{const r=l.tipo==='Receita';const x=m(efetivoLanc(l).slice(0,7));r?x.rp+=l.valor:x.dp+=l.valor;if(l.pago){const y=m(l.pago.slice(0,7));r?y.rr+=l.valor:y.dr+=l.valor}});
+function fluxo(o){const M={};const m=k=>M[k]||(M[k]={rp:0,rr:0,dp:0,dr:0,tp:0,tr:0});
+ o.lanc.forEach(l=>{const r=l.tipo==='Receita';const x=m(efetivoLanc(l).slice(0,7));r?x.rp+=l.valor:x.dp+=l.valor;if(!r&&ehTrib(l))x.tp+=l.valor;if(l.pago){const y=m(l.pago.slice(0,7));r?y.rr+=l.valor:y.dr+=l.valor;if(!r&&ehTrib(l))y.tr+=l.valor}});
  o.medicoes.filter(x=>x.liberado>0).forEach(x=>{const y=m(x.id);y.rp+=x.liberado;y.rr+=x.liberado});
  let ap=0,ar=0;return Object.keys(M).sort().map(k=>{const x=M[k];ap+=x.rp-x.dp;ar+=x.rr-x.dr;return{m:k,...x,ap,ar}})}
 
@@ -37,7 +37,9 @@ function etapas(o,ref){const r=o.reg||{},L=[];const add=(nome,st,txt,base)=>L.pu
  return L}
 function alertasExtra(o,ref,add){const iniciada=o.inicio&&o.inicio<=ref;
  etapas(o,ref).forEach(e=>{if(e.st==='r')add('r',`${e.nome}: ${e.txt}`);else if(e.st==='a'&&iniciada&&!/CNO/.test(e.nome)&&!/Registro da incorporação/.test(e.nome))add('a',`${e.nome}: ${e.txt}`)});
- const v=o.lanc.filter(l=>l.tipo==='Despesa'&&!l.pago&&l.venc<ref);if(v.length)add('r',`${v.length} conta(s) a pagar vencida(s): ${money(v.reduce((s,l)=>s+l.valor,0))}`)}
+ const v=o.lanc.filter(l=>l.tipo==='Despesa'&&!l.pago&&l.venc<ref),av=(l,t)=>{if(l.length)add('r',`${l.length} ${t}: ${money(l.reduce((s,x)=>s+x.valor,0))}`)};av(v.filter(l=>!ehTrib(l)),'conta(s) a pagar vencida(s)');av(v.filter(ehTrib),'tributo(s) ou retenção(ões) com recolhimento vencido');
+ const p=o.lanc.filter(l=>l.tipo==='Despesa'&&!l.pago&&ehTrib(l)&&l.venc>=ref&&days(ref,l.venc)<=7);if(p.length)add('a',`${p.length} tributo(s) ou retenção(ões) a recolher em até 7 dias: ${money(p.reduce((s,x)=>s+x.valor,0))}`);
+ alertasEmp(o,ref,add)}
 const AVISO_REG=`<p class="hint"><b>Controle gerencial, a validar em cada caso.</b> A exigência de CND previdenciária para averbação não é aplicada de modo uniforme: em São Paulo, o Provimento CG nº 17/2026 retirou-a das Normas de Serviço da Corregedoria, sem extinguir a obrigação tributária. Nos demais Estados, conferir o Código de Normas e a prática do cartório. Prazos municipais e a redação vigente das instruções normativas devem ser confirmados em fonte oficial.</p>`;
 
 T.regularizacao=o=>{const r=o.reg||{},ref=S.ref,sims=SERO.sims.filter(s=>s.obraId===o.id);
@@ -92,14 +94,6 @@ T.cotacoes=o=>{const e=EDP&&o.cotacoes.find(x=>x.id===EDP)||{},P=e.props||[];con
  ${[0,1,2,3].map(k=>`<div class="fg">${field('forn'+k,'Fornecedor '+(k+1),P[k]?.forn||'')}${field('unit'+k,'Preço unitário (R$)',P[k]?.unit??'','num')}${field('prazo'+k,'Prazo de entrega',P[k]?.prazo||'')}${field('cond'+k,'Condição de pagamento',P[k]?.cond||'')}</div>`).join('')}
  <div class="fg">${field('esc','Proposta escolhida',e.esc==null?'':String(e.esc),'sel',[['','Em análise'],['0','Fornecedor 1'],['1','Fornecedor 2'],['2','Fornecedor 3'],['3','Fornecedor 4']])}${field('just','Justificativa (obrigatória se não for o menor preço)',e.just||'','area')}</div><button class="btn">Salvar cotação</button></form></section>`};
 
-/* ---------- financeiro ---------- */
-T.financeiro=o=>{const e=EDP&&o.lanc.find(x=>x.id===EDP)||{},F=fluxo(o),ref=S.ref,pend=o.pedidos.filter(p=>p.status==='Recebido'&&!o.lanc.some(l=>l.pedidoId===p.id));
- const ab=t=>o.lanc.filter(l=>l.tipo===t&&!l.pago).reduce((s,l)=>s+l.valor,0),venc=o.lanc.filter(l=>l.tipo==='Despesa'&&!l.pago&&l.venc<ref).reduce((s,l)=>s+l.valor,0);
- return `<div class="kpis">${kpi('A receber',money(ab('Receita')))}${kpi('A pagar',money(ab('Despesa')),'vencido '+money(venc))}${kpi('Saldo realizado',money(F.filter(x=>x.m<=ref.slice(0,7)).at(-1)?.ar??0),'até '+br(ref.slice(0,7)))}${kpi('Saldo projetado final',money(F.at(-1)?.ap??0))}</div>
- <section><h3>Fluxo de caixa mensal</h3>${lineChart([{n:'Saldo acumulado projetado (R$ mil)',v:F.map(x=>x.ap/1000),c:'--s1',dash:true},{n:'Saldo acumulado realizado (R$ mil)',v:F.map(x=>x.m<=ref.slice(0,7)?x.ar/1000:null),c:'--s3'}],F.map(x=>x.m.slice(5)+'/'+x.m.slice(2,4)),{suf:''})}${tbl([['Mês'],['Receita projetada','r'],['Receita realizada','r'],['Despesa projetada','r'],['Despesa realizada','r'],['Acum. projetado','r'],['Acum. realizado','r']],F.map(x=>[br(x.m),money(x.rp),money(x.rr),money(x.dp),money(x.dr),`<span class="${x.ap<0?'neg':''}">${money(x.ap)}</span>`,x.m<=ref.slice(0,7)?`<span class="${x.ar<0?'neg':''}">${money(x.ar)}</span>`:'—']),{empty:'Sem lançamentos.'})}<p class="hint">As liberações registradas na aba Medição Caixa entram automaticamente como receita; não as relance. O fluxo financeiro é independente do custo realizado da obra.</p></section>
- <section><h3>Contas a pagar e a receber ${pend.length?`<button class="btn sec" data-act="pedLanc">Gerar contas de ${pend.length} pedido(s) recebido(s)</button>`:''}</h3>${tbl([['Vencimento'],['Tipo'],['Descrição'],['Categoria'],['Documento'],['Valor','r'],['Pagamento'],['']],[...o.lanc].sort((a,b)=>a.venc<b.venc?1:-1).map(l=>[br(l.venc),l.tipo,esc(l.desc),esc(l.cat),esc(l.doc),money(l.valor),l.pago?br(l.pago):l.venc<ref?'<span class="neg">vencido</span>':'em aberto',`${l.pago?'':`<button class="lk" data-act="baixaLanc" data-id="${esc(l.id)}">baixar hoje</button> `}<button class="lk" data-edi="${esc(l.id)}">editar</button> <button class="lk" data-act="delSub" data-col="lanc" data-id="${esc(l.id)}">excluir</button>`]),{empty:'Nenhum lançamento.'})}</section>
- <section><h3>${e.id?'Editar lançamento':'Novo lançamento'}</h3><form data-form="lan" class="fg">${field('tipo','Tipo',e.tipo||'Despesa','sel',['Despesa','Receita'])}${field('desc','Descrição',e.desc||'','text','required')}${field('cat','Categoria',e.cat||'')}${field('valor','Valor (R$)',e.valor??'','num','required')}${field('venc','Vencimento',e.venc||today(),'date','required')}${field('pago','Data do pagamento / recebimento',e.pago||'','date')}${field('doc','Documento',e.doc||'')}<button class="btn">Salvar</button></form></section>`};
-
 /* ---------- fotos do diário ---------- */
 const FOTOS={};
 async function carregaFotos(o){if(!FOTOS[o.id])FOTOS[o.id]=await Store.list(`obras/${o.id}/fotos`);return FOTOS[o.id]}
@@ -153,6 +147,7 @@ document.addEventListener('click',ev=>{const t=ev.target.closest?.('[data-act]')
 document.addEventListener('change',ev=>{const t=ev.target,o=O();
  if(t.id==='selSrv'){EDP=t.value||null;render()}
  else if(t.name==='pf'){PFILTRO=t.value;render()}
+ else if(t.name==='breg'){BREG=t.value;render()}
  else if(t.id==='ffoto'&&t.files.length){if(!canW())return;const leg=$('#legenda').value,dia=DIA,fs=[...t.files];run(async()=>{const l=await carregaFotos(o);if(l.filter(f=>f.data===dia).length+fs.length>8)throw new Error('Limite de 8 fotos por dia.');for(const file of fs){const img=await comprime(file),id=uid(),d={data:dia,legenda:leg,img};await Store.set(`obras/${o.id}/fotos/${id}`,d);l.push({...d,id})}},'Foto(s) gravada(s).')}
 });
 document.addEventListener('submit',ev=>{ev.preventDefault();const f=ev.target,k=f.dataset.form,o=O();if(!['reg','tri','crono','cot','lan','srv','nt'].includes(k)||Store.readonly)return;const d=formData(f);
@@ -162,7 +157,8 @@ document.addEventListener('submit',ev=>{ev.preventDefault();const f=ev.target,k=
  if(k==='cot')run(async()=>{const props=[];let esco=null;for(let i=0;i<4;i++){if(!d['forn'+i].trim())continue;const u=num(d['unit'+i]);if(u<=0)throw new Error('Informe preço maior que zero para o fornecedor '+(i+1)+'.');if(d.esc===String(i))esco=props.length;props.push({forn:d['forn'+i].trim(),unit:u,prazo:d['prazo'+i],cond:d['cond'+i]})}
   if(!props.length)throw new Error('Informe ao menos uma proposta.');if(d.esc!==''&&esco==null)throw new Error('A proposta escolhida está em branco.');if(num(d.qtd)<=0)throw new Error('Informe a quantidade.');if(esco!=null&&props[esco].unit>Math.min(...props.map(p=>p.unit))&&!d.just.trim())throw new Error('Justifique a escolha de proposta que não é a de menor preço.');
   await saveSub(o,'cotacoes',EDP||uid(),{data:d.data,desc:d.desc,qtd:num(d.qtd),grupo:+d.grupo,insumo:d.insumo,props,esc:esco,just:d.just});EDP=null},'Cotação salva.');
- if(k==='lan')run(async()=>{if(num(d.valor)<=0)throw new Error('Informe valor maior que zero.');const old=EDP&&o.lanc.find(x=>x.id===EDP);await saveSub(o,'lanc',EDP||uid(),{...d,valor:num(d.valor),...(old?.pedidoId?{pedidoId:old.pedidoId}:{})});EDP=null},'Lançamento salvo.');
+ if(k==='lan')run(async()=>{if(num(d.valor)<=0)throw new Error('Informe valor maior que zero.');const old=EDP&&o.lanc.find(x=>x.id===EDP),tr=d.nat==='Tributo próprio'||d.nat==='Retenção a recolher';if(tr&&d.tipo!=='Despesa')throw new Error('Tributo ou retenção deve ser lançado como despesa.');if(tr&&(!d.trib||!d.comp))throw new Error('Informe o tributo e a competência.');if(!tr){d.trib='';d.comp=''}
+  if(old?.medId&&(num(d.valor)!==old.valor||d.nat!==natOf(old)||d.tipo!==old.tipo))throw new Error('Valor e natureza vêm da medição do empreiteiro. Estorne a aprovação para alterar.');await saveSub(o,'lanc',EDP||uid(),{...d,valor:num(d.valor),...(old?.pedidoId?{pedidoId:old.pedidoId}:{}),...(old?.medId?{medId:old.medId}:{})});EDP=null},'Lançamento salvo.');
  if(k==='srv')run(async()=>{const c=d.c.trim(),g=num(d.g),v=num(d.v);if(!c||!Number.isInteger(g)||g<1||v<0)throw new Error('Confira código, grupo e valor.');if(!o.grupos.some(x=>x.n===g)){if(!d.gn.trim())throw new Error('Informe o nome do novo grupo.');o.grupos=[...o.grupos,{n:g,nome:d.gn.trim()}].sort((a,b)=>a.n-b.n);await saveMeta(o)}
   const i=o.itens.findIndex(x=>x.c===c),it={...(o.itens[i]||{}),c,d:d.d,g,v,r:num(d.r)};i<0?o.itens.push(it):o.itens[i]=it;EDP=null;await saveItens(o)},'Serviço salvo.');
  if(k==='nt')run(()=>{const ob=S.obras.find(x=>x.id===d.obra);ob.pendencias.push({id:uid(),desc:d.desc,resp:d.resp,prazo:d.prazo,status:'Aberta'});return saveMeta(ob)},'Pendência incluída.');
