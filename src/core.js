@@ -2,10 +2,13 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{if(typeof v==='number')return isFinite(v)?v:0;let s=String(v??'').trim().replace(/[R$\s%]/g,'');if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');const n=parseFloat(s);return isFinite(n)?n:0};
-const money=v=>v==null?'—':v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+/* número digitado: aceita 1.234,56, 1234,56 e 1234.56; recusa texto e formatos ambíguos */
+const numOk=v=>/^-?(\d{1,3}(\.\d{3})+|\d+)(,\d*)?$|^-?\d+\.\d+$/.test(String(v??'').trim().replace(/[R$\s%]/g,''));
+const N=v=>typeof v==='number'?v:num(v);
+const money=v=>v==null?'—':N(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const moneyK=v=>v==null?'—':Math.abs(v)>=1e6?'R$ '+(v/1e6).toLocaleString('pt-BR',{maximumFractionDigits:2})+' mi':Math.abs(v)>=1e3?'R$ '+(v/1e3).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil':money(v);
-const pct=(v,d=2)=>v==null?'—':v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d})+'%';
-const qt=v=>v==null?'—':v.toLocaleString('pt-BR',{maximumFractionDigits:2});
+const pct=(v,d=2)=>v==null?'—':N(v).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d})+'%';
+const qt=v=>v==null?'—':N(v).toLocaleString('pt-BR',{maximumFractionDigits:2});
 const iso=d=>{const x=new Date(d.getTime()-d.getTimezoneOffset()*60000);return x.toISOString().slice(0,10)};
 const today=()=>iso(new Date());
 const pd=s=>new Date(s+'T12:00:00');
@@ -125,7 +128,18 @@ function parsePLS(wb,X){let best=null;
    if(/realizado/i.test(String(val(head,5)??''))&&Object.keys(ws).some(k=>/^F\d+$/.test(k)&&/^E\d+-[A-Z]+\d+$/.test(ws[k].f||'')))audit.push('A coluna F está intitulada "Custo Total Realizado", mas a fórmula calcula o saldo a realizar (orçado menos acumulado).');
    const ult=Object.keys(custo).sort().at(-1);if(ult){const vazios=months.filter(([,m])=>m>ult).map(x=>x[1]);if(vazios.length)audit.push(`Não há custo lançado de ${br(vazios[0])} a ${br(vazios.at(-1))}, embora as colunas existam. Confirmar se a planilha está atualizada.`)}
    const f2=itens.filter(i=>/^funda.*estaqueamento/i.test(i.d));if(f2.length>1)audit.push(`Descrição repetida "${f2[0].d}" nos itens ${f2.map(i=>i.c).join(' e ')}; conferir se um deles corresponde a blocos e baldrames.`);
+   const neg=itens.filter(i=>i.v<0||i.r<0);if(neg.length)audit.push(`${neg.length} serviço(s) com custo negativo: ${neg.slice(0,8).map(i=>i.c).join(', ')}. Conferir a planilha.`);
    for(const gg of grupos)if(!itens.some(i=>i.g===gg.n))audit.push(`Grupo ${gg.n} sem serviços orçados.`);
    best={nome:label(/^\s*empreendimento/i),municipio:label(/^\s*munic/i),construtora:label(/^\s*construtora/i),rt:label(/^\s*respons/i),itens,grupos,custoMensal:custo,valorTotal:Math.round(totalBDI*100)/100,bdi:totalBDI&&dir?Math.round((totalBDI/dir-1)*1e4)/100:0,auditoria:audit,aba:name,direto:dir,realizado:real}}
  }
  if(!best||!best.itens.length)throw new Error('Não localizei a estrutura da PLS (coluna "Nº do Item", código na coluna C e custo na coluna E).');return best}
+
+/* ===== validação comum dos formulários =====
+   Roda antes dos demais tratadores: impede que texto vire zero, que valor negativo seja gravado e que datas absurdas passem. */
+const PODE_NEG=(f,n)=>n==='pnv'||(f==='empA'&&n==='valor');
+const rotulo=i=>(i.closest('label')?.firstChild?.textContent||i.getAttribute('aria-label')||i.name||'campo').trim();
+function erroCampos(raiz,f=''){for(const i of raiz.querySelectorAll('input[inputmode=decimal],input.ce,input.cs')){const v=i.value.trim();if(!v||i.dataset.r?.startsWith('p:'))continue;
+  if(!numOk(v))return[i,`${rotulo(i)}: “${v}” não é um número válido. Use, por exemplo, 1.234,56.`];if(num(v)<0&&!PODE_NEG(f,i.name))return[i,`${rotulo(i)}: o valor não pode ser negativo.`]}
+ for(const i of raiz.querySelectorAll('input[type=date],input[type=month]')){const y=+i.value.slice(0,4);if(i.value&&!i.disabled&&(y<1950||y>2100||i.value.search('-')!==4))return[i,`${rotulo(i)}: confira o ano da data.`]}return null}
+document.addEventListener('submit',ev=>{const e=erroCampos(ev.target,ev.target.dataset.form);if(!e)return;ev.preventDefault();ev.stopImmediatePropagation();toast('Nada foi salvo. '+e[1],true);e[0].focus()},true);
+

@@ -68,7 +68,7 @@ let ok=0,fail=0;const t=(n,c,x)=>{c?ok++:fail++;console.log((c?'  ok   ':' FALHA
  // cópia de segurança
  await ev(()=>{const g=baixar;window.CAPT=null;baixar=async(n,s)=>{window.CAPT=s};VIEW='importar';render()});await p.click('[data-act=backup]');await p.waitForFunction('window.CAPT');const bk=await ev(()=>CAPT);
  t('backup inclui empresas e opção',JSON.parse(bk).cprb.empresas.length===1&&JSON.parse(bk).obras[0].cprb.doc==='R-1');
- await ev(async()=>{CPR.empresas=[];await CPR.grava()});await p.setInputFiles('#fbk',{name:'b.json',mimeType:'application/json',buffer:Buffer.from(bk)});await p.waitForFunction('CPR.empresas.length===1');
+ await ev(async()=>{CPR.empresas=[];await CPR.grava()});await p.setInputFiles('#fbk',{name:'b.json',mimeType:'application/json',buffer:Buffer.from(bk)});await p.click('[data-act=okRest]');await p.click('[data-act=okRest]');await p.waitForFunction('CPR.empresas.length===1');
  t('restauração recupera os empregados',await ev(()=>CPR.empresas[0].hist['2024-01']===55));
  await p.setViewportSize({width:390,height:800});const w=await ev(()=>[document.documentElement.scrollWidth,innerWidth]);t('sem rolagem lateral no celular',w[0]<=w[1],w);
  const m=await ev(()=>{const r=[];for(const ref of['2024-12-31','2025-06-30','2026-12-28','2027-12-31','2028-02-01']){S.ref=ref;VIEW='regularizacao';render();if(/NaN|undefined|Infinity/.test($('#app').innerText))r.push(ref);VIEW='obra';TAB='regularizacao';render();if(/NaN|undefined|Infinity/.test($('#app').innerText))r.push('o'+ref)}return r});
