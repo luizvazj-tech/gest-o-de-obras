@@ -60,6 +60,15 @@ let ok=0,fail=0;const t=(n,c,x)=>{c?ok++:fail++;console.log((c?'  ok   ':' FALHA
  t('sem prazo, pede as datas',/Informe início e término/.test(await res()));
  await ev(()=>{RT='bdi';RO='*';VIEW='relatorios';render()});r=await p.innerText('#rel');t('memorial das obras sem erro',/não tem composição/.test(r)&&!/NaN|undefined|Infinity/.test(r));
  await abre();await ev(()=>{S.sel='a'});await abreBDI('2026-12-28');t('composição persiste ao reabrir',await ev(()=>BE.base===200000&&BC.just==='Risco <i>local</i>'&&BC.fim==='2033-12-31'));
+ // ISS por município
+ t('município reconhecido por nome e UF',await ev(()=>issMun('Joinville/SC')?.a===2&&issMun('SAO PAULO - SP')?.a===5&&issMun('Porto Alegre')?.a===2.5&&issMun('florianópolis (SC)')?.a===3&&issMun('Curitiba-PR')?.a===5&&issMun('Campo Grande/AL')===null&&issMun('')===null&&issMun('Pinhais/PR')===null));
+ await ev(async()=>{const o={...blank(),id:'d',nome:'Obra D',municipio:'Joinville/SC',grupos:[{n:1,nome:'G'}],...vazios(),itens:[{c:'1',d:'S',g:1,v:1000,r:0}]};await saveMeta(o);await saveItens(o);S.obras.push(o);S.sel='d'});
+ await abreBDI();t('nova composição parte do ISS do município',await ev(()=>BV.iss===2)&&!/difere do calculado/.test(await res()));
+ await campo('c.dedIss','25');t('dedução gera aviso até ser aplicada',/difere do calculado para Joinville\/SC \(1,50%\)/.test(await res()));await clica('[data-act=issUsa]');t('ISS efetivo aplicado',await ev(()=>BV.iss===1.5));
+ await p.selectOption('[name=issmun]','Curitiba/PR');await clica('[data-act=issUsa]');t('troca de município',await ev(()=>BV.iss===5&&!BC.dedIss));
+ await clica('[data-act=bdiGrava][data-id=nada]');await clica('[data-act=bdiMemo]');r=await p.innerText('#rel');t('memorial traz o ISS municipal',/Curitiba\/PR: alíquota de 5,00%/.test(r)&&/Decreto nº 1\.705\/2024/.test(r));
+ await ev(()=>{S.sel='c'});await abreBDI();t('composição gravada não muda pelo município',await ev(()=>BV.iss===2));
+ await ev(()=>{S.sel='d';VIEW='obra';TAB='empreiteiros';render()});await clica('[data-act=empNovo]');t('contrato orienta sem preencher a retenção',/ISS em Joinville\/SC: 2,00%/.test(await p.innerText('#app'))&&await p.inputValue('form[data-form=empC] [name=pIss]')==='0');
  await p.setViewportSize({width:390,height:800});const w=await ev(()=>[document.documentElement.scrollWidth,innerWidth]);t('sem rolagem lateral no celular',w[0]<=w[1],w);
  const inv=await ev(()=>{const r=[];for(const ref of['2025-01-10','2026-12-28','2027-03-01','2030-05-05','2034-01-01'])for(const id of['a','b','c']){S.ref=ref;S.sel=id;VIEW='bdi';render();if(/NaN|undefined|Infinity/.test($('#app').innerText))r.push(ref+id)}return r});
  t('telas sem valores inválidos',!inv.length,inv);t('sem erros de página',!erros.length,erros);
