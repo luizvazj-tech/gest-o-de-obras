@@ -87,7 +87,7 @@ function movInsumo(o,ins,a,b){let ent=0,sai=0;o.semanas.forEach(s=>{if(s.inicio>
 function estoque(o,ins,ref){const t=movInsumo(o,ins,'0000-00-00',ref);const saldo=(ins.estIni||0)+t.ent-t.sai;
  const ult=o.semanas.filter(s=>s.inicio<=ref&&s.inicio>addDays(ref,-28));const media=ult.length?ult.reduce((x,s)=>x+((s.consumo||{})[ins.id]?.sai||0),0)/ult.length:0;
  const cobertura=media>0?saldo/media:null;const consPct=ins.prevTotal>0?t.sai/ins.prevTotal*100:null;
- const situ=saldo<0?'Saldo negativo':saldo<(ins.min||0)?'Abaixo do mínimo':cobertura!=null&&cobertura<2?'Cobertura < 2 semanas':'Regular';
+ const situ=saldo<0?'Saldo negativo':saldo<(ins.min||0)?'Abaixo do mínimo':cobertura!=null&&cobertura<prm('cobSem')?`Cobertura < ${semanas(prm('cobSem'))}`:'Regular';
  return{...t,saldo,media,cobertura,consPct,situ}}
 /* medição */
 function medicao(o,mes){const fim=monthEnd(mes),ant=addDays(mes+'-01',-1);const a=fisico(o,fim)??0,p=fisico(o,ant)??0,pv=previsto(o,fim);
@@ -96,13 +96,13 @@ function medicao(o,mes){const fim=monthEnd(mes),ant=addDays(mes+'-01',-1);const 
  const lib=o.medicoes.filter(x=>x.id<mes).reduce((s,x)=>s+(x.liberado||0),0);
  return{mes,fim,acum:a,ant:p,delta:a-p,prev:pv,valorMes:total(o)*(a-p)/100,valorAcum:total(o)*a/100,base,teto,liberavel,jaLiberado:lib,aLiberar:Math.max(0,liberavel-lib)}}
 function alertas(o,ref){const al=[];const add=(n,t)=>al.push({n,t,obra:o.nome,id:o.id});
- o.vencimentos.forEach(v=>{if(!v.vence)return;const d=days(ref,v.vence);if(d<0)add('r',`${v.tipo}: vencida em ${br(v.vence)}`);else if(d<=60)add('a',`${v.tipo}: vence em ${d} dias (${br(v.vence)})`)});
+ o.vencimentos.forEach(v=>{if(!v.vence)return;const d=days(ref,v.vence);if(d<0)add('r',`${v.tipo}: vencida em ${br(v.vence)}`);else if(d<=prm('vencDias'))add('a',`${v.tipo}: vence em ${d} dias (${br(v.vence)})`)});
  o.pendencias.filter(p=>p.status!=='Concluída'&&p.prazo&&p.prazo<ref).forEach(p=>add('r',`Pendência atrasada: ${p.desc} (prazo ${br(p.prazo)})`));
- o.insumos.forEach(i=>{const e=estoque(o,i,ref);if(e.situ!=='Regular')add(e.situ==='Cobertura < 2 semanas'?'a':'r',`${i.nome}: ${e.situ.toLowerCase()} (saldo ${qt(e.saldo)} ${i.un})`)});
+ o.insumos.forEach(i=>{const e=estoque(o,i,ref);if(e.situ!=='Regular')add(e.situ.startsWith('Cob')?'a':'r',`${i.nome}: ${e.situ.toLowerCase()} (saldo ${qt(e.saldo)} ${i.un})`)});
  const over=o.itens.filter(i=>(i.r||0)>i.v+0.01);if(over.length)add('r',`${over.length} serviço(s) com custo realizado acima do orçado (excesso ${money(over.reduce((s,i)=>s+i.r-i.v,0))})`);
  const f=farolObra(o,ref);if(f&&f.cor!=='v')add(f.cor,`Atraso físico: IDP ${f.idp.toFixed(2).replace('.',',')}`);
  const fc=!o.contrat.contratada&&farolContrat(o,ref);if(fc&&fc.cor!=='v')add(fc.cor,`Contratação atrasada ${fc.meses.toFixed(1).replace('.',',')} meses ante a linha de base`);
- if(o.contrat.contratada&&!o.concluida&&!o.semanas.some(s=>s.inicio>=addDays(ref,-13)&&s.inicio<=ref))add('a','Sem apontamento semanal nos últimos 14 dias');
+ if(o.contrat.contratada&&!o.concluida&&!o.semanas.some(s=>s.inicio>=addDays(ref,1-prm('semDias'))&&s.inicio<=ref))add('a',`Sem apontamento semanal nos últimos ${prm('semDias')} dias`);
  if(!Object.keys(o.baseline).length)add('a','Sem cronograma de linha de base: previsto e IDP não calculados');
  alertasExtra(o,ref,add);return al}
 
