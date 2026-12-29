@@ -37,7 +37,7 @@ let ok=0,fail=0;const t=(n,c,x)=>{c?ok++:fail++;console.log((c?'  ok   ':' FALHA
  t('ISS cai de 2029 a 2032 e acaba em 2033',[2028,2029,2030,2031,2032,2033].every((y,i)=>perto(per(y).v.iss,[3,2.7,2.4,2.1,1.8,0][i])),T.L.map(r=>r.v.iss));
  t('IBS estimado cresce por frações',[2028,2029,2030,2031,2032,2033].every((y,i)=>perto(per(y).v.ibs,[.1,1.6,3.2,4.8,6.4,16][i]))&&per(2028).v.cbs===10.4&&per(2029).v.cbs===10.5,T.L.map(r=>r.v.ibs));
  const b33=(s*1.0123*1.074-1)*100,e33=(1.0478*1.0085*1.0511-1)*100;t('BDI de 2033 sem ISS',perto(per(2033).m.b,b33*.8+e33*.2)&&perto(per(2033).m.x,((100+b33)*.8+(100+e33)*.2)*.265*.5),per(2033).m);
- t('estimativa é identificada',/2029 em diante são estimativas/.test(await res())&&/falta de cronograma/.test(await res()));
+ t('estimativa é identificada',/CBS de 2028 em diante e o IBS de 2029 em diante são estimativas/.test(await res())&&/falta de cronograma/.test(await res()));
  await campo('c.ibs2029','2');t('alíquota fixada prevalece',await ev(()=>transicao(BV,BE,BC,O(),1e6).L.find(r=>r.y===2029).v.ibs===2));await campo('c.ibs2029','');
  t('campo vazio volta à estimativa',await ev(()=>Math.abs(transicao(BV,BE,BC,O(),1e6).L.find(r=>r.y===2029).v.ibs-1.6)<1e-9));
  t('CPRB acaba em 2028',await ev(()=>{const r=transicao({...BV,cprb:2.7},BE,BC,O(),1e6).L;return r[0].v.cprb===2.7&&r[1].v.cprb===1.8&&r[2].v.cprb===1.8&&r[3].v.cprb===0}));

@@ -53,12 +53,12 @@ const vRegras=()=>`<section><h3>Critérios adotados</h3>
 <h4>Regularização da obra</h4><p>Prazos e bases exibidos na aba Regularização: CNO em 30 dias do início (IN RFB nº 2.061/2021, art. 18); registro da incorporação antes da alienação (Lei nº 4.591/1964, art. 32); demonstrativo trimestral na afetação (art. 31-D, IV); averbação após o habite-se (art. 44); aferição pelo Sero e DCTFWeb (IN RFB nº 2.021/2021); CND para averbação (Lei nº 8.212/1991, art. 47, II), com a divergência local indicada na própria aba. A validade de 180 dias da certidão é estimativa a conferir no documento. Confirmar a redação vigente em fonte oficial.</p>
 <h4>Simulador de aferição (SERO)</h4><p>Motor, série VAU (06/2021 a 12/2026, extraída em 28/12/2026) e exemplos são os do simulador de aferição incorporado ao sistema. A parcela patronal do optante da CPRB segue o ano da aferição (Lei nº 12.546/2011, arts. 9º-A e 9º-B). Simulação sem valor fiscal.</p>
 <h4>Planejamento e suprimentos (critérios gerenciais)</h4><p>Curva ABC: A até 80% do custo direto acumulado, B até 95%, C o restante. IDC: valor agregado ÷ custo real. Cotação: escolha diversa do menor preço exige justificativa.</p>
-<h4>Parâmetros gerenciais do sistema (não são regra da Caixa)</h4><p>Farol de execução pelo IDP (físico ÷ previsto), ajustável por obra: verde a partir de 0,95; amarelo a partir de 0,85. Alertas de vencimento com 60 dias; cobertura de estoque inferior a 2 semanas pela média das últimas 4. Previsto interpolado linearmente entre os fins de mês da linha de base. Físico ponderado pelo custo direto de cada serviço.</p></section>`;
+<h4>Parâmetros gerenciais do sistema (não são regra da Caixa)</h4><p>Farol de execução pelo IDP (físico ÷ previsto), ajustável por obra: verde a partir de 0,95; amarelo a partir de 0,85. Alertas de vencimento com 60 dias; cobertura de estoque inferior a 2 semanas pela média das últimas 4. Previsto interpolado linearmente entre os fins de mês da linha de base. Físico ponderado pelo custo direto de cada serviço. Semana que cruza o mês: o avanço é dividido conforme a parcela informada no apontamento ou, sem ela, pelos dias de segunda a sexta, sem considerar feriados.</p></section>`;
 async function aplicaPLS(P,dest){const velha=S.obras.find(x=>x.id===dest);if(dest&&!velha)throw new Error('A obra de destino não foi encontrada.');const o=velha?{...velha}:{...blank(),id:uid(),itens:[],...vazios(),nome:P.nome||'Obra importada'};
  ['municipio','construtora','rt'].forEach(k=>{if(P[k])o[k]=P[k]});const old=Object.fromEntries(o.itens.map(i=>[i.c,i]));
  o.itens=P.itens.map(i=>old[i.c]?.p!=null?{...i,p:old[i.c].p,dp:old[i.c].dp}:i);Object.assign(o,{grupos:P.grupos,custoMensal:P.custoMensal,valorTotal:P.valorTotal,bdi:P.bdi,auditoria:P.auditoria});
  /* a memória só muda depois de gravar; em caso de falha, volta ao que havia */
- try{await saveItens(o);await saveMeta(o)}catch(e){try{if(velha){await saveItens(velha);await saveMeta(velha)}else await Store.del(`obras/${o.id}/dados/itens`)}catch(x){}throw e}
+ try{await saveItens(o);await saveMeta(o)}catch(e){try{if(velha){await saveItens(velha);await saveMeta(velha)}else await Store.del(`obras/${o.id}/dados/itens`);e.tratado=true}catch(x){}throw e}
  if(velha)Object.assign(velha,o);else S.obras.push(o);S.sel=o.id;return o}
 
 /* ---------- restauração: valida tudo, compara, grava e só então apaga o que não consta do arquivo ---------- */
@@ -92,7 +92,7 @@ async function restaura(j){validaBackup(j);await loadAll();const novo=new Map(),
  catch(e){falha=e;for(const p of feitos.reverse())try{velho.has(p)?await Store.set(p,velho.get(p)):await Store.del(p)}catch(x){volta=false}}
  j.obras.forEach(x=>{delete FOTOS[x.id];limpaRasc(x)});BOB=undefined;BRASC={};
  try{await loadAll();await SERO.carrega();await CPR.carrega();SERO.api?.recarrega()}catch(e){if(!falha)throw e}
- if(falha)throw new Error(`a restauração foi interrompida (${falha.message||falha.code}). ${volta?'Os dados anteriores foram repostos.':'Parte dos dados pode ter ficado alterada: refaça a restauração com a conexão normalizada.'}`)}
+ if(falha)throw Object.assign(new Error(`a restauração foi interrompida (${falha.message||falha.code}). ${volta?'Os dados anteriores foram repostos.':'Parte dos dados pode ter ficado alterada: refaça a restauração com a conexão normalizada.'}`),{tratado:true})}
 
 /* ---------- exportação ---------- */
 async function baixar(filename,data){try{if(window.claude&&claude.use){const d=await claude.use('downloads');if(d){await d.save({filename,data});return}}}catch(e){toast('Download não concluído.',true);return}
@@ -112,7 +112,18 @@ const VIEWS={painel:vPainel,obra:vObra,tarefas:vTarefas,regularizacao:vRegular,r
 let VIEW='painel';
 function render(){absorve();const y=scrollY;$('#app').innerHTML=VIEWS[VIEW]();$$('header nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+VIEW));$('#modo').textContent=Store.mode==='nuvem'?(Store.readonly?'somente leitura':'dados salvos na nuvem'):Store.mode==='navegador'?'dados salvos neste navegador':'sem gravação permanente';$('#serobox').hidden=!(VIEW==='regularizacao'&&SERO.sub==='sim');if(!$('#serobox').hidden)SERO.monta();scrollTo(0,y)}
 function route(){const h=location.hash.slice(1);VIEW=VIEWS[h]?h:'painel';EDP=null;render()}
-async function run(fn,ok){try{await fn();if(ok)toast(ok);render()}catch(e){console.error(e);toast('Falha: '+(e.message||e.code||e),true)}}
+/* operações em fila. Se a gravação falha, a memória volta ao que era e os passos já gravados são desfeitos no banco;
+   a tela não é redesenhada, para não perder o que foi digitado. Erro com e.tratado já foi desfeito por quem o lançou */
+let FILA=Promise.resolve();
+const run=(fn,ok)=>FILA=FILA.then(()=>executa(fn,ok));
+async function executa(fn,ok){const antes=S.obras.map(o=>[o,structuredClone(o)]),est=[S.sel,EDP,CTR,EDC,EDM,TAB];Store.feitos=[];Store.falhou=false;
+ try{await fn();const m=typeof ok==='function'?ok():ok;if(m)toast(m);render()}
+ catch(e){console.error(e);const falhou=Store.falhou;let volta=true;if(!e?.tratado){[S.sel,EDP,CTR,EDC,EDM,TAB]=est;volta=await desfaz(antes)}
+  $$('button[disabled]').forEach(b=>b.disabled=false);toast('Falha: '+(e.message||e.code||e)+(e?.tratado||!falhou?'':volta?'. Nada foi salvo: repita a operação.':'. Parte da operação pode ter sido gravada. Atualize a página e confira.'),true)}
+ finally{Store.feitos=null}}
+async function desfaz(antes){const feitos=[...new Set(Store.feitos)].reverse();Store.feitos=null;S.obras=antes.map(([o,c])=>{for(const k in o)delete o[k];return Object.assign(o,c)});
+ const M=new Map(S.obras.flatMap(o=>[...docsObra({...o,fotos:FOTOS[o.id]||[]})]));SERO.sims.forEach(s=>M.set('sero/'+s.id,s));let ok=true;
+ for(const p of feitos){if(p.startsWith('config/'))continue;try{M.has(p)?await Store.set(p,M.get(p)):await Store.del(p)}catch(e){ok=false}}return ok}
 let armed=null;function confirma2(k,msg){if(armed===k){armed=null;return true}armed=k;toast(msg+' Clique novamente para confirmar.',true);setTimeout(()=>armed=null,8000);return false}
 
 document.addEventListener('click',ev=>{const t=ev.target.closest('[data-sel],[data-tab],[data-act],[data-edi],[data-del],[data-delp],[data-dia]');if(!t)return;const o=O(),d=t.dataset;
@@ -120,14 +131,14 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('[data-sel],[da
  if(d.tab){TAB=d.tab;EDP=null;render();return}
  if(d.edi){EDP=d.edi;render();return}
  if(d.dia){DIA=d.dia;render();return}
- if(d.del){if(!canW()||!confirma2('d'+d.id,'Excluir registro?'))return;o[d.del]=o[d.del].filter(x=>x.id!==d.id);run(()=>saveMeta(o),'Registro excluído.');return}
- if(d.delp){if(!canW()||!confirma2('p'+d.delp,'Excluir pedido?'))return;run(()=>delSub(o,'pedidos',d.delp),'Excluído.');return}
+ if(d.del){if(!canW()||!confirma2('d'+d.id,'Excluir registro?'))return;run(()=>{o[d.del]=o[d.del].filter(x=>x.id!==d.id);return saveMeta(o)},'Registro excluído.');return}
+ if(d.delp){if(!canW())return;const L=contasPed(o,d.delp);if(L.some(l=>l.pago)){toast('Há conta deste pedido já paga. Desfaça a baixa no Financeiro antes de excluí-lo.',true);return}if(!confirma2('p'+d.delp,L.length?`Excluir o pedido e ${L.length} conta(s) a pagar em aberto?`:'Excluir pedido?'))return;run(async()=>{for(const l of L)await delSub(o,'lanc',l.id);await delSub(o,'pedidos',d.delp)},'Excluído.');return}
  const A=d.act;
  if(A==='nova'){if(!canW())return;run(async()=>{const n={...blank(),id:uid(),nome:'Nova obra '+(S.obras.length+1),itens:[],...vazios()};await saveMeta(n);S.obras.push(n);S.sel=n.id;TAB='cadastro';if(VIEW!=='obra')location.hash='obra'},'Obra criada. Preencha o cadastro.')}
  if(A==='excluir'){if(!canW()||!confirma2('o'+o.id,'Excluir a obra e todos os lançamentos?'))return;run(async()=>{for(const c of SUBS)for(const x of o[c])await Store.del(`obras/${o.id}/${c}/${x.id}`);for(const f of await carregaFotos(o))await Store.del(`obras/${o.id}/fotos/${f.id}`);await Store.del(`obras/${o.id}/dados/itens`);await Store.del(`obras/${o.id}`);limpaRasc(o);S.obras=S.obras.filter(x=>x!==o);S.sel=S.obras[0]?.id||null},'Obra excluída.')}
  if(A==='lote'){const v=$('#lote').value.trim();if(v==='')return;if(!/^\d+([.,]\d*)?$/.test(v)||num(v)>100){toast('Percentual inválido.',true);return}absorve();const l=itensSem(o),k=chaveSem(o,WK),f=formSem();RASC[k]=RASC[k]||{};l.forEach(i=>RASC[k]['p:'+i.c]=v);f.dataset.k='';render();toast(`Percentual aplicado a ${l.length} serviço(s) filtrado(s). Confira e salve a semana.`)}
  if(A==='delSem'){if(!canW()||!confirma2('s'+WK,'Excluir o apontamento da semana?'))return;const w=WK;run(async()=>{await delSub(o,'semanas',w);fechaSem(chaveSem(o,w))},'Semana excluída.')}
- if(A==='insPad'){if(!canW())return;const base=[['Cimento CP-II','sc 50 kg'],['Aço CA-50/60','kg'],['Concreto usinado','m³'],['Blocos de concreto','un'],['Areia','m³'],['Brita','m³'],['Argamassa','sc'],['Madeira / compensado','m²'],['Óleo diesel','L'],['EPI — kits','un']];base.filter(([n])=>!o.insumos.some(i=>i.nome===n)).forEach(([nome,un])=>o.insumos.push({id:uid(),nome,un,estIni:0,min:0,custo:0,prevTotal:0}));run(()=>saveMeta(o),'Insumos incluídos. Informe mínimos e custos.')}
+ if(A==='insPad'){if(!canW())return;const base=[['Cimento CP-II','sc 50 kg'],['Aço CA-50/60','kg'],['Concreto usinado','m³'],['Blocos de concreto','un'],['Areia','m³'],['Brita','m³'],['Argamassa','sc'],['Madeira / compensado','m²'],['Óleo diesel','L'],['EPI — kits','un']];run(()=>{base.filter(([n])=>!o.insumos.some(i=>i.nome===n)).forEach(([nome,un])=>o.insumos.push({id:uid(),nome,un,estIni:0,min:0,custo:0,prevTotal:0}));return saveMeta(o)},'Insumos incluídos. Informe mínimos e custos.')}
  if(A==='confirma'){if(!canW())return;const ob=obraDest();if(ob&&!confirma2('pls'+ob.id+PREV.itens.length+PREV.direto,`Substituir o orçamento de ${ob.nome}? Não há como desfazer.`))return;t.disabled=true;run(async()=>{try{await aplicaPLS(PREV,DEST)}catch(e){t.disabled=false;throw e}PREV=null;DEST='';TAB='visao';location.hash='obra'},'PLS importada.')}
  if(A==='cancPLS'){PREV=null;DEST='';render()}
  if(A==='cancRest'){REST=null;render()}
@@ -163,10 +174,10 @@ document.addEventListener('submit',ev=>{ev.preventDefault();const f=ev.target,k=
   const vn=it.reduce((s,i)=>s+i.v,0);if(o.itens.length&&!confirma2('orc'+o.id+d.txt,`Substituir os ${o.itens.length} serviços atuais (${money(direto(o))}) por ${it.length} (${money(vn)})? O valor total com BDI será zerado e não há como desfazer.`))return;
   run(async()=>{o.itens=it;o.grupos=Object.entries(gr).map(([n,nome])=>({n:+n,nome}));o.valorTotal=0;await saveMeta(o);await saveItens(o)},'Orçamento carregado.')}
  if(k==='sem'){absorve();const w=WK,kS=chaveSem(o,w);let p;try{p=preparaSemana(o,w)}catch(e){toast('Falha: '+e.message,true);return}
-  if(p.est.length&&!(EST&&EST.k===kS&&EST.sig===p.sig)){EST={k:kS,sig:p.sig};render();$('#estorno').scrollIntoView({block:'center'});return}
+  if((p.est.length||p.conf.length)&&!(EST&&EST.k===kS&&EST.sig===p.sig)){EST={k:kS,sig:p.sig};render();($('#estorno')||$('#conflito')).scrollIntoView({block:'center'});return}
   run(async()=>{await saveSub(o,'semanas',w,p.dados);fechaSem(kS)},'Semana salva.')}
  if(k==='dia')run(()=>saveSub(o,'diario',d.data,{clima:d.clima,proprios:num(d.proprios),terceiros:num(d.terceiros),equip:d.equip,atividades:d.atividades,ocorr:d.ocorr}),'Diário salvo.');
- if(k==='ped')run(async()=>{if(d.status==='Recebido'&&!d.recebido)throw new Error('Informe a data de recebimento.');if(num(d.qtd)<=0)throw new Error('A quantidade deve ser maior que zero.');if(d.data&&d.recebido&&d.recebido<d.data)throw new Error('O recebimento é anterior à data do pedido.');if(d.status==='Recebido'&&num(d.unit)<=0)throw new Error('Informe o valor unitário do que foi recebido.');await saveSub(o,'pedidos',EDP||uid(),{...d,grupo:+d.grupo,qtd:num(d.qtd),unit:num(d.unit)});EDP=null},'Registro salvo.');
+ if(k==='ped'){const old=EDP&&o.pedidos.find(p=>p.id===EDP),L=old?contasPed(o,old.id):[],sai=L.length&&d.status!=='Recebido';let div=null;if(sai&&L.some(l=>l.pago)){toast('Há conta deste pedido já paga. Desfaça a baixa no Financeiro antes de mudar a situação.',true);return}if(sai&&!confirma2('ps'+old.id+d.status,`A situação deixará de ser “Recebido” e ${L.length} conta(s) a pagar em aberto será(ão) excluída(s).`))return;run(async()=>{if(d.status==='Recebido'&&!d.recebido)throw new Error('Informe a data de recebimento.');if(num(d.qtd)<=0)throw new Error('A quantidade deve ser maior que zero.');if(d.data&&d.recebido&&d.recebido<d.data)throw new Error('O recebimento é anterior à data do pedido.');if(d.status==='Recebido'&&num(d.unit)<=0)throw new Error('Informe o valor unitário do que foi recebido.');const id=old?old.id:uid(),novo={...d,grupo:+d.grupo,qtd:num(d.qtd),unit:num(d.unit)};if(old)await sincPed(o,{...old},novo);await saveSub(o,'pedidos',id,novo);div=L.length?divPed(o,id):null;EDP=null},()=>div?`Registro salvo. Atenção, conta a pagar divergente: ${div}. Confira no Financeiro.`:'Registro salvo.')}
  if(k==='med')run(()=>{if((n('atestado')||0)>100)throw new Error('O percentual atestado não pode superar 100%.');if(d.envio&&d.vistoria&&d.vistoria<d.envio)throw new Error('A vistoria é anterior ao envio.');return saveSub(o,'medicoes',MES,{status:d.status,envio:d.envio,vistoria:d.vistoria,atestado:n('atestado'),liberado:num(d.liberado),obs:d.obs})},'Medição salva.');
  if(k==='ins')run(()=>upsert('insumos',{nome:d.nome,un:d.un,estIni:num(d.estIni),min:num(d.min),custo:num(d.custo),prevTotal:num(d.prevTotal)}),'Insumo salvo.');
  if(k==='ctr')run(()=>{o.contrat={linhaBase:d.linhaBase,previsto:d.previsto,data:d.data,contratada:!!d.contratada,obs:d.obs};o.pnvDefasagem=n('pnv');o.realizadoTexto=d.realizadoTexto;o.proximosTexto=d.proximosTexto;return saveMeta(o)},'Salvo.');

@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mallora — Gestão de Obras</title><link rel="icon" href="__LOGO__">
+<title>Mallora — Gestão de Obras</title><meta name="claude:search" content="Sistema de gestão de obras de construção civil: orçamento e PLS da Caixa, cronograma, apontamento semanal, diário, compras, empreiteiros, financeiro, medição, regularização com simulador SERO, BDI e relatórios."><link rel="icon" href="__LOGO__">
 <style>
 :root{color-scheme:light;--bg:#f6f4f0;--surface:#fff;--ink:#181818;--mut:#625d54;--line:#e3ddd2;--acc:#84602f;--on:#fff;--s1:#3b6ea8;--s2:#a63d57;--s3:#b58427;--ok:#0a6b1c;--warn:#855800;--bad:#b3261e}
 @media (prefers-color-scheme:dark){:root:where(:not([data-theme=light])){color-scheme:dark;--bg:#121212;--surface:#1c1b19;--ink:#f1ede5;--mut:#aca497;--line:#38342d;--acc:#d9ab66;--on:#181818;--s1:#4a90d9;--s2:#d45d79;--s3:#bd8a2c;--ok:#5fd07a;--warn:#e8b44a;--bad:#ff8a80}}
@@ -38,7 +38,7 @@ header{background:#181818;border-bottom:3px solid #c89752;color:#f1ede5}header h
 <nav><a href="#painel">Painel</a><a href="#obra">Obras</a><a href="#tarefas">Pendências</a><a href="#regularizacao">Regularização e SERO</a><a href="#relatorios">Relatórios</a><a href="#bdi">BDI</a><a href="#importar">Importar e backup</a><a href="#criterios">Critérios Caixa</a></nav>
 <label>Data de referência<input type="date" id="ref"></label></header>
 <main id="app"><p class="empty">Carregando dados…</p></main><div id="serobox" hidden></div><!--SERO_TPL--><div id="toast" role="status"></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="vendor/xlsx.full.min.js"></script>
 <!--SERO_JS-->
 <script>
 /*JS*/

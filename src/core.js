@@ -32,9 +32,12 @@ const Store={db:null,idb:null,mem:{},queue:Promise.resolve(),readonly:false,mode
  async get(p){if(this.db){const s=await this.retry(()=>this.db.doc(p).get());return s.exists?JSON.parse(JSON.stringify(s.data())):null}return this.mem[p]?JSON.parse(JSON.stringify(this.mem[p])):null},
  async list(c){if(this.db){const out=[];const q=await this.retry(()=>this.db.collection(c).limit(1000).get());q.docs.forEach(d=>out.push({id:d.id,...JSON.parse(JSON.stringify(d.data()))}));return out}
   const n=c.split('/').length+1;return Object.keys(this.mem).filter(k=>k.startsWith(c+'/')&&k.split('/').length===n).sort().map(k=>({id:k.split('/').pop(),...JSON.parse(JSON.stringify(this.mem[k]))}))},
+ /* feitos: caminhos gravados na operação em curso, para desfazê-la se um passo seguinte falhar; falhou: houve recusa do banco */
+ feitos:null,falhou:false,
+ async grava(p,nuvem,c){try{if(this.db)await this.retry(nuvem);else{const tinha=p in this.mem,ant=this.mem[p];if(c)this.mem[p]=c;else delete this.mem[p];try{await this.persist(p)}catch(e){if(tinha)this.mem[p]=ant;else delete this.mem[p];throw e}}}catch(e){this.falhou=true;throw e}this.feitos?.push(p)},
  write(fn){const r=this.queue.then(fn);this.queue=r.catch(()=>{});return r},
- set(p,d){const c=JSON.parse(JSON.stringify(d));delete c.id;return this.write(async()=>{if(this.db)await this.retry(()=>this.db.doc(p).set(c));else{this.mem[p]=c;await this.persist(p)}})},
- del(p){return this.write(async()=>{if(this.db)await this.db.doc(p).delete();else{delete this.mem[p];await this.persist(p)}})}
+ set(p,d){const c=JSON.parse(JSON.stringify(d));delete c.id;return this.write(()=>this.grava(p,()=>this.db.doc(p).set(c),c))},
+ del(p){return this.write(()=>this.grava(p,()=>this.db.doc(p).delete()))}
 };
 
 /* estado em memória */
@@ -56,9 +59,14 @@ async function delSub(o,c,id){await Store.del(`obras/${o.id}/${c}/${id}`);o[c]=o
 /* item: {c:código,d:descrição,g:nº do grupo,v:custo direto,r:custo realizado importado,p:% físico inicial,dp:data do % inicial} */
 const direto=o=>o.itens.reduce((s,i)=>s+i.v,0);
 const total=o=>o.valorTotal>0?o.valorTotal:direto(o)*(1+(o.bdi||0)/100);
+/* semana que cruza o mês: no fechamento do mês (ref = último dia), só entra a parcela do avanço executada até essa data.
+   Vale o percentual informado no apontamento (corte) ou, sem ele, a proporção dos dias de segunda a sexta, sem considerar feriados */
+const fimDeMes=d=>d===monthEnd(d.slice(0,7)),cruzaMes=s=>s.inicio.slice(0,7)!==s.fim.slice(0,7);
+const corteAuto=s=>Math.min(5,days(s.inicio,monthEnd(s.inicio.slice(0,7)))+1)/5*100;
+const parcelaSem=(s,ref)=>fimDeMes(ref)&&s.inicio<=ref&&s.fim>ref?(s.corte??corteAuto(s))/100:1;
 /* % físico por item até a data: última apuração semanal <= data */
 function fisItens(o,ref){const m={};let any=false;o.itens.forEach(i=>{if(i.p!=null&&(!i.dp||i.dp<=ref)){m[i.c]=i.p;any=true}});
- o.semanas.filter(s=>s.fim<=ref||s.inicio<=ref).forEach(s=>{for(const[k,v]of Object.entries(s.fis||{})){m[k]=v;any=true}});return{m,any}}
+ o.semanas.filter(s=>s.fim<=ref||s.inicio<=ref).forEach(s=>{const q=parcelaSem(s,ref);for(const[k,v]of Object.entries(s.fis||{})){const a=m[k]||0;m[k]=q===1?v:Math.round((a+(v-a)*q)*1e4)/1e4;any=true}});return{m,any}}
 function fisico(o,ref,g){const{m,any}=fisItens(o,ref);let a=0,b=0;o.itens.forEach(i=>{if(g!=null&&i.g!==g)return;b+=i.v;a+=i.v*(m[i.c]||0)/100});return any&&b?a/b*100:null}
 /* previsto: interpolação linear entre marcos mensais (fim de mês) da linha de base */
 function previsto(o,ref){const k=Object.keys(o.baseline||{}).sort();if(!k.length)return null;
