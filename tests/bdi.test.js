@@ -48,7 +48,7 @@ let ok=0,fail=0;const t=(n,c,x)=>{c?ok++:fail++;console.log((c?'  ok   ':' FALHA
  t('memorial demonstra o cálculo',r.includes('(1 + 0,0400 + 0,0080 + 0,0127) × (1 + 0,0123) × (1 + 0,0740) ÷ (1 − 0,0665)')&&r.includes('Ponderado')&&/Súmula nº 253/.test(r)&&r.includes('Risco <i>local</i>'),r.slice(0,900));
  t('memorial aponta diferença do cadastro',/BDI do cadastro da obra \(22,00%\) difere/.test(r));t('nome escapado',await ev(()=>!document.querySelector('#rel .id b b')));
  await abreBDI();await clica('[data-act=bdiGrava][data-id=ref]');t('aplicar grava o BDI ponderado',await ev(()=>S.obras[0].bdi)===Math.round(m*100)/100);
- await ev(()=>{S.ref='2027-06-30'});await abreBDI();t('regime IBS/CBS sem comparação do total',/BDI, sem IBS e CBS/.test(await res())&&!/BDI total\t/.test(await res()));
+ await ev(()=>{S.ref='2027-06-30'});await abreBDI();t('regime IBS/CBS sem comparação do total',/BDI, sem IBS e CBS/i.test(await res())&&!/BDI total\t/i.test(await res()));
  await clica('[data-act=bdiGrava][data-id=medio]');t('aplicar o médio do prazo',await ev(()=>S.obras[0].bdi)===Math.round(T.b*100)/100);
  await ev(()=>{RT='bdi';RO='a';VIEW='relatorios';render()});r=await p.innerText('#rel');t('memorial do médio confere com o cadastro',/Aplicada à obra a média do prazo/.test(r)&&!/difere/.test(r));
  await ev(()=>{S.obras[0].itens[0].v=1100000;render()});t('memorial avisa mudança do orçamento',/orçamento mudou/.test(await p.innerText('#rel')));
