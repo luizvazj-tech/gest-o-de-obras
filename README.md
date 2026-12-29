@@ -10,7 +10,7 @@ Página única, publicada como site estático (comando de build: `echo ok`; dire
 - Teste da composição do BDI por obra, do memorial, do BDI reduzido, dos cenários por regime, divisão do custo e RET e da transição até 2033 (requer playwright): `node tests/bdi.test.js`
 - Teste da importação da PLS, do Excel dos relatórios, das validações e da restauração de backup (requer playwright): `node tests/integridade.test.js`
 - Teste da semana que cruza o mês, da conta vinculada ao pedido, da operação desfeita em falha de gravação, das dispensas de retenção e dos avisos de CND e CBS (requer playwright): `node tests/vinculos.test.js`
-- Leitura e geração de planilhas: `vendor/xlsx.full.min.js` (SheetJS 0.20.3, Apache 2.0; SHA-384 `EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT`). Publicar a pasta `vendor` com a página.
+- Leitura e geração de planilhas: `vendor/xlsx.full.min.js` (SheetJS 0.20.3, Apache 2.0; original com SHA-384 `EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT`; aqui, só os caracteres de controle foram escritos como `\xNN`, SHA-384 `iVlAUBeEGtEoU9WOptZ9427R4E4hrSIhlf+GjSnSPSQ+Nq/aujyP0JyEzBpY2SPF`). Publicar a pasta `vendor` com a página.
 - Atualização do VAU ou do motor: substituir `src/sero.html` e montar novamente.
 - Os dados ficam somente no navegador de quem usa (IndexedDB). Fazer backup em "Importar e backup".
 - Não incluir neste repositório planilhas, backups ou dados de clientes.
